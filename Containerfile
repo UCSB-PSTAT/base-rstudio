@@ -4,7 +4,7 @@ LABEL maintainer="LSIT Systems <lsitops@ucsb.edu>"
 
 USER root
 
-ENV R_STUDIO_VERSION=2026.10.1-239 \
+ENV R_STUDIO_VERSION=2026.11.1-204 \
     PIP_NO_CACHE_DIR=1 \
     RSTUDIO_DISABLE_POSIT_ASSISTANT="true"
 
