@@ -61,19 +61,26 @@ RUN sed -i 's,URIs: http://archive.ubuntu.com/ubuntu/,URIs: https://ftp.ucsb.edu
     git config --system filter.lfs.process "git-lfs filter-process" &&\
     Rscript -e "dotR <- file.path(Sys.getenv('HOME'), '.R'); if(!file.exists(dotR)){ dir.create(dotR) }; Makevars <- file.path(dotR, 'Makevars'); if (!file.exists(Makevars)){  file.create(Makevars) }; cat('\nCXX14FLAGS=-O3 -fPIC -Wno-unused-variable -Wno-unused-function', 'CXX14 = g++ -std=c++1y -fPIC', 'CXX = g++', 'CXX11 = g++', 'CC = gcc','FC = /usr/bin/gfortran', file = Makevars, sep = '\n', append = TRUE)"
 
+COPY patch_python_types.py /tmp/patch_python_types.py
+RUN conda run pip --no-cache-dir install 'jupyter-ai<3.0' langchain-openai openai && \
+    python3 /tmp/patch_python_types.py \
+    /opt/conda/lib/python3.14/site-packages/jupyter_ai \
+    /opt/conda/lib/python3.14/site-packages/langchain \
+    /opt/conda/lib/python3.14/site-packages/langchain_community \
+    /opt/conda/lib/python3.14/site-packages/langchain_core && \
+    rm /tmp/patch_python_types.py
+
+
 # Consolidate Conda Installations (Python + R Packages plus any of their configs)
 RUN mamba install -y -c conda-forge --freeze-installed \
     imagemagick\
-    "jupyter-ai=2.*"\
     jupyterlab-git\
     #jupyter-rsession-proxy\ #Need to pip install from git to avoid 500 errors.
     jupyter-server-proxy\
-    langchain-openai\
     libwebp\
     matplotlib\
     nbgitpuller\
     numpy\
-    openai\
     pandas\
     udunits2\
     r-pak &&\
