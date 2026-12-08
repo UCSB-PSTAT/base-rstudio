@@ -49,6 +49,34 @@ RUN apt update -qq && \
     apt install ./rstudio*.deb -yq && apt-get clean && rm -f ./rstudio*.deb && \
     apt-get clean 
 
+COPY patch_python_types.py /tmp/patch_python_types.py
+RUN conda run pip --no-cache-dir install 'jupyter-ai<3.0' langchain-openai openai && \
+    python3 /tmp/patch_python_types.py \
+    /opt/conda/lib/python3.14/site-packages/jupyter_ai \
+    /opt/conda/lib/python3.14/site-packages/langchain \
+    /opt/conda/lib/python3.14/site-packages/langchain_community \
+    /opt/conda/lib/python3.14/site-packages/langchain_core && \
+    rm /tmp/patch_python_types.py
+
+
+# Consolidate Conda Installations (Python + R Packages plus any of their configs)
+RUN mamba install -y -c conda-forge --freeze-installed \
+    imagemagick\
+    jupyterlab-git\
+    #jupyter-rsession-proxy\ #Need to pip install from git to avoid 500 errors.
+    jupyter-server-proxy\
+    libwebp\
+    matplotlib\
+    nbgitpuller\
+    numpy\
+    pandas\
+    udunits2\
+    r-pak &&\
+    conda clean -afy &&\
+    jupyter server extension enable --py nbgitpuller --sys-prefix &&\
+    chown -R $NB_USER:$NB_GID /home/jovyan &&\
+    /usr/local/bin/fix-permissions "${CONDA_DIR}" || true
+
 RUN chmod 777 /var/run/rstudio-server && chmod +t /var/run/rstudio-server
 
 RUN R -e "dotR <- file.path(Sys.getenv('HOME'), '.R'); if(!file.exists(dotR)){ dir.create(dotR) }; Makevars <- file.path(dotR, 'Makevars'); if (!file.exists(Makevars)){  file.create(Makevars) }; cat('\nCXX14FLAGS=-O3 -fPIC -Wno-unused-variable -Wno-unused-function', 'CXX14 = g++ -std=c++1y -fPIC', 'CXX = g++', 'CXX11 = g++', 'CC = gcc','FC = /usr/bin/gfortran', file = Makevars, sep = '\n', append = TRUE)"
