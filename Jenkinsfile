@@ -3,6 +3,7 @@ pipeline {
     triggers { cron('H H(0-6) * * 1') }
     environment {
         IMAGE_NAME = 'rstudio-base'
+        CONTAINER_REGISTRY  = 'registry.cloud.college.ucsb.edu'
     }
     stages {
         stage('Build Test Deploy') {
@@ -37,12 +38,35 @@ pipeline {
                     steps {
                         container('podman') {
                             sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME which rstudio'
+                            sh 'podman run -it --rm --pull=never -e RSTUDIO_DISABLE_POSIT_ASSISTANT="false" localhost/$IMAGE_NAME pa --version'
                             sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME find /usr/share -type f -name lmodern.sty'
-                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -q -e "getRversion() >= \\"4.5.2\\"" | tee /dev/stderr | grep -q "TRUE"'
-                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\"usethis\");library(\"covr\");library(\"httr\");library(\"roxygen2\");library(\"rversions\");library(\"igraph\");library(\"imager\");library(\"patchwork\");library(\"littler\");library(\"docopt\");library(\"httr\");library(\"WDI\");library(\"faraway\");library(\"boot\");library(\"car\");library(\"pscl\");library(\"vcd\");library(\"stargazer\");library(\"effsize\");library(\"Rmisc\");library(\"tidyverse\");library(\"rstan\");library(\"brms\")"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -q -e "getRversion() >= \\"4.5.3\\"" | tee /dev/stderr | grep -q "TRUE"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'boot\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'brms\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'car\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'covr\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'docopt\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'effsize\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'faraway\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'httr\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'igraph\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'imager\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'littler\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'patchwork\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'pscl\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'Rmisc\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'roxygen2\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'rstan\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'rversions\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'stargazer\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'tidyverse\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'usethis\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'vcd\')"'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME R -e "library(\'WDI\')"'
                             sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME pip install otter-grader'
+                            sh 'podman run -it --rm --pull=never localhost/$IMAGE_NAME jupyter labextension list | grep "@jupyter-ai" | grep "@jupyter-ai.*enabled.*OK"'
                             sh 'podman run -d --name=$IMAGE_NAME --rm --pull=never -p 8888:8888 localhost/$IMAGE_NAME start-notebook.sh --NotebookApp.token="jenkinstest"'
-                            sh 'sleep 10 && curl -v http://localhost:8888/rstudio?token=jenkinstest 2>&1 | grep -P "HTTP\\S+\\s[1-3][0-9][0-9]\\s+[\\w\\s]+\\s*$"'
+                            sh 'sleep 10 && curl -Lv -c /tmp/cookies.txt -b /tmp/cookies.txt "http://localhost:8888/rstudio?token=jenkinstest" 2>&1 | grep -P "HTTP\\S+\\s200\\s+[\\w\\s]+\\s*$"'
                             sh 'curl -v http://localhost:8888/lab?token=jenkinstest 2>&1 | grep -P "HTTP\\S+\\s200\\s+[\\w\\s]+\\s*$"'
                             sh 'curl -v http://localhost:8888/tree?token=jenkinstest 2>&1 | grep -P "HTTP\\S+\\s200\\s+[\\w\\s]+\\s*$"'
                         }
@@ -63,11 +87,11 @@ pipeline {
                 stage('Deploy') {
                     when { branch 'int-test' }
                     environment {
-                        DOCKER_HUB_CREDS = credentials('DockerHubToken')
+                        DOCKER_HUB_CREDS = credentials('harbor-registry-token')
                     }
                     steps {
                         container('podman') {
-                            sh 'skopeo copy containers-storage:localhost/$IMAGE_NAME docker://docker.io/ucsb/$IMAGE_NAME:weekly --dest-username $DOCKER_HUB_CREDS_USR --dest-password $DOCKER_HUB_CREDS_PSW'
+                            sh 'skopeo copy containers-storage:localhost/$IMAGE_NAME docker://$CONTAINER_REGISTRY/ucsb/$IMAGE_NAME:weekly --dest-username $DOCKER_HUB_CREDS_USR --dest-password $DOCKER_HUB_CREDS_PSW'
                         }
                     }
                     post {
