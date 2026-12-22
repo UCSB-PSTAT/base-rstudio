@@ -68,6 +68,7 @@ RUN conda run pip --no-cache-dir install 'jupyter-ai<3.0' langchain-openai opena
     /opt/conda/lib/python3.14/site-packages/langchain \
     /opt/conda/lib/python3.14/site-packages/langchain_community \
     /opt/conda/lib/python3.14/site-packages/langchain_core && \
+    sed -i 's/starter_Dict/starter_dict/g' /opt/conda/lib/python3.14/site-packages/langchain_core/language_models/chat_models.py && \
     rm /tmp/patch_python_types.py
 
 
